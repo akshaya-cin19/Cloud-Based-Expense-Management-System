@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Folio — Cloud Expense Ledger</title>
+<meta name="description" content="A cloud-syncable expense ledger. Track spend, set category budgets, and see where money moves.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316261F'/%3E%3Cpath d='M8 9h16M8 16h16M8 23h10' stroke='%23B08D57' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ============ HEADER ============ -->
+  <header class="hdr">
+    <div class="hdr__mark" aria-hidden="true">
+      <svg viewBox="0 0 40 40" width="34" height="34">
+        <rect x="1" y="1" width="38" height="38" rx="8" fill="var(--ink)"/>
+        <path d="M10 12h20M10 20h20M10 28h13" stroke="var(--brass)" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="hdr__title">
+      <h1>Folio</h1>
+      <p>Cloud expense ledger</p>
+    </div>
+    <div class="hdr__status" id="syncStatus">
+      <span class="dot dot--local" id="syncDot"></span>
+      <span id="syncLabel">Working locally</span>
+    </div>
+    <button class="btn btn--ghost" id="openSettings" type="button">Cloud sync</button>
+  </header>
+
+  <!-- ============ SUMMARY STRIP ============ -->
+  <section class="stamps" aria-label="Summary">
+    <div class="stamp">
+      <span class="stamp__label">This month</span>
+      <span class="stamp__value" id="statMonth">₹0</span>
+      <span class="stamp__sub" id="statMonthName">—</span>
+    </div>
+    <div class="stamp">
+      <span class="stamp__label">Last 7 days</span>
+      <span class="stamp__value" id="statWeek">₹0</span>
+      <span class="stamp__sub">Daily avg ₹<span id="statDailyAvg">0</span></span>
+    </div>
+    <div class="stamp">
+      <span class="stamp__label">Top category</span>
+      <span class="stamp__value stamp__value--serif" id="statTopCat">—</span>
+      <span class="stamp__sub" id="statTopCatAmt">—</span>
+    </div>
+    <div class="stamp">
+      <span class="stamp__label">Entries logged</span>
+      <span class="stamp__value" id="statCount">0</span>
+      <span class="stamp__sub">All time</span>
+    </div>
+  </section>
+
+  <!-- ============ MAIN GRID ============ -->
+  <main class="grid">
+
+    <!-- LEFT COLUMN -->
+    <div class="col col--left">
+
+      <section class="card" aria-labelledby="addTitle">
+        <h2 id="addTitle" class="card__title">Log an expense</h2>
+        <form id="expenseForm" class="form" autocomplete="off">
+          <div class="form__row">
+            <label class="field">
+              <span>Amount</span>
+              <div class="field__money">
+                <span id="currencyPrefix">₹</span>
+                <input type="number" id="fAmount" step="0.01" min="0" placeholder="0.00" required>
+              </div>
+            </label>
+            <label class="field">
+              <span>Date</span>
+              <input type="date" id="fDate" required>
+            </label>
+          </div>
+          <div class="form__row">
+            <label class="field">
+              <span>Category</span>
+              <select id="fCategory" required></select>
+            </label>
+            <label class="field">
+              <span>Payment</span>
+              <select id="fPayment">
+                <option>Card</option>
+                <option>Cash</option>
+                <option>UPI</option>
+                <option>Bank transfer</option>
+                <option>Other</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>Description</span>
+            <input type="text" id="fDesc" placeholder="What was it for?" required>
+          </label>
+          <div class="form__actions">
+            <button type="submit" class="btn btn--primary" id="submitBtn">Add to ledger</button>
+            <button type="button" class="btn btn--text" id="cancelEdit" hidden>Cancel edit</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="budgetTitle">
+        <div class="card__header">
+          <h2 id="budgetTitle" class="card__title">Category budgets</h2>
+          <button class="btn btn--text" id="manageCategoriesBtn" type="button">Manage</button>
+        </div>
+        <div id="budgetList" class="budget-list"></div>
+      </section>
+
+      <section class="card" aria-labelledby="breakdownTitle">
+        <h2 id="breakdownTitle" class="card__title">Where it goes</h2>
+        <canvas id="categoryChart" height="220" role="img" aria-label="Spending by category donut chart"></canvas>
+        <p class="empty-hint" id="chartEmptyHint" hidden>Log an expense to see the breakdown.</p>
+      </section>
+
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="col col--right">
+
+      <section class="card card--ledger" aria-labelledby="ledgerTitle">
+        <div class="card__header">
+          <h2 id="ledgerTitle" class="card__title">The ledger</h2>
+          <div class="ledger__tools">
+            <input type="search" id="searchBox" placeholder="Search description…" aria-label="Search expenses">
+            <select id="filterMonth" aria-label="Filter by month"></select>
+            <select id="filterCategory" aria-label="Filter by category">
+              <option value="">All categories</option>
+            </select>
+            <button class="btn btn--ghost" id="exportBtn" type="button">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="ledger-wrap">
+          <div class="ledger-spine" aria-hidden="true"></div>
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Category</th>
+                <th>Payment</th>
+                <th class="ta-right">Amount</th>
+                <th class="ta-right">Folio</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+          <p class="empty-hint" id="ledgerEmptyHint">No entries yet. Your first line is above.</p>
+        </div>
+
+        <div class="ledger-total">
+          <span>Filtered total</span>
+          <strong id="filteredTotal">₹0.00</strong>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="trendTitle">
+        <h2 id="trendTitle" class="card__title">Six-month trend</h2>
+        <canvas id="trendChart" height="180" role="img" aria-label="Spending trend over six months bar chart"></canvas>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="ftr">
+    <p>Folio stores your ledger in this browser by default. Connect cloud sync to keep it across devices.</p>
+  </footer>
+</div>
+
+<!-- ============ SETTINGS / CLOUD SYNC MODAL ============ -->
+<dialog id="settingsModal" class="modal">
+  <form method="dialog" class="modal__inner">
+    <h2>Cloud sync</h2>
+    <p class="modal__desc">Folio can sync your ledger through your own free <strong>Firebase</strong> project so it follows you across devices. Your data stays in your project — nothing passes through a third-party server.</p>
+
+    <div id="cloudConnectedView" hidden>
+      <p class="modal__status">✓ Connected. Syncing automatically.</p>
+      <button type="button" class="btn btn--ghost" id="disconnectCloud">Disconnect &amp; use this device only</button>
+    </div>
+
+    <div id="cloudFormView">
+      <label class="field">
+        <span>Firebase config (JSON)</span>
+        <textarea id="firebaseConfigInput" rows="6" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+      </label>
+      <p class="modal__help">Firebase console → Project settings → Your apps → SDK setup and configuration → Config. Free tier is plenty for personal use. See README.md for the 2-minute walkthrough.</p>
+      <button type="button" class="btn btn--primary" id="connectCloud">Connect</button>
+    </div>
+
+    <div class="modal__row">
+      <h3>Currency</h3>
+      <select id="currencySelect">
+        <option value="₹">₹ INR</option>
+        <option value="$">$ USD</option>
+        <option value="€">€ EUR</option>
+        <option value="£">£ GBP</option>
+        <option value="¥">¥ JPY</option>
+      </select>
+    </div>
+
+    <div class="modal__row">
+      <h3>Categories</h3>
+      <div id="categoryManageList" class="category-manage-list"></div>
+      <div class="category-add">
+        <input type="text" id="newCategoryInput" placeholder="New category name">
+        <button type="button" class="btn btn--ghost" id="addCategoryBtn">Add</button>
+      </div>
+    </div>
+
+    <menu class="modal__menu">
+      <button type="submit" class="btn btn--primary">Done</button>
+    </menu>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script type="module" src="cloud.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

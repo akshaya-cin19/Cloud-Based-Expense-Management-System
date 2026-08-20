@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Folio — Cloud Expense Ledger (preview)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+/* ===========================================================
+   Folio — Cloud Expense Ledger
+   Design tokens
+   =========================================================== */
+:root{
+  --bg:            #EEF1EA;
+  --bg-alt:        #E5E9DF;
+  --surface:       #FFFFFF;
+  --ink:           #16261F;
+  --ink-soft:      #4B5A50;
+  --ink-faint:     #8A968C;
+  --brass:         #B08D57;
+  --brass-soft:    #E4D6BB;
+  --green:         #2F6F5E;
+  --green-soft:    #DCEAE4;
+  --rust:          #A13D2B;
+  --rust-soft:     #F3DFD9;
+  --line:          #D9DED3;
+  --line-strong:   #C3CBBA;
+  --shadow:        0 1px 2px rgba(22,38,31,0.06), 0 8px 24px -12px rgba(22,38,31,0.18);
+  --radius-sm:     6px;
+  --radius-md:     10px;
+  --radius-lg:     16px;
+  --font-display:  'Fraunces', Georgia, serif;
+  --font-body:     'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono:     'JetBrains Mono', ui-monospace, Menlo, monospace;
+}
+
+*,*::before,*::after{ box-sizing:border-box; }
+
+html{ -webkit-text-size-adjust:100%; }
+
+body{
+  margin:0;
+  background:
+    radial-gradient(1200px 600px at 90% -10%, rgba(176,141,87,0.08), transparent 60%),
+    var(--bg);
+  color:var(--ink);
+  font-family:var(--font-body);
+  font-size:15px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+
+h1,h2,h3{ font-family:var(--font-display); margin:0; color:var(--ink); }
+
+button{ font-family:inherit; }
+
+@media (prefers-reduced-motion:no-preference){
+  .card, .stamp, .btn{ transition:transform .15s ease, box-shadow .15s ease, background-color .15s ease, border-color .15s ease; }
+}
+
+:focus-visible{ outline:2px solid var(--green); outline-offset:2px; border-radius:4px; }
+
+/* ===========================================================
+   Shell / layout
+   =========================================================== */
+.app{
+  max-width:1240px;
+  margin:0 auto;
+  padding:20px 24px 64px;
+}
+
+/* ---------- Header ---------- */
+.hdr{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:10px 4px 22px;
+  border-bottom:1px solid var(--line);
+  margin-bottom:22px;
+}
+.hdr__mark{ flex:0 0 auto; }
+.hdr__title h1{
+  font-size:22px;
+  font-weight:600;
+  letter-spacing:0.01em;
+}
+.hdr__title p{
+  margin:1px 0 0;
+  font-size:12.5px;
+  color:var(--ink-soft);
+  letter-spacing:0.04em;
+  text-transform:uppercase;
+}
+.hdr__status{
+  margin-left:auto;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-size:13px;
+  color:var(--ink-soft);
+}
+.dot{ width:8px; height:8px; border-radius:50%; background:var(--ink-faint); flex:0 0 auto; }
+.dot--local{ background:var(--brass); }
+.dot--cloud{ background:var(--green); box-shadow:0 0 0 3px var(--green-soft); }
+
+/* ---------- Summary stamps ---------- */
+.stamps{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:14px;
+  margin-bottom:26px;
+}
+.stamp{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  padding:16px 18px;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  position:relative;
+  overflow:hidden;
+}
+.stamp::before{
+  content:"";
+  position:absolute;
+  top:0; left:0; bottom:0;
+  width:3px;
+  background:var(--brass);
+}
+.stamp__label{
+  font-size:11.5px;
+  text-transform:uppercase;
+  letter-spacing:0.07em;
+  color:var(--ink-soft);
+  font-weight:600;
+}
+.stamp__value{
+  font-family:var(--font-mono);
+  font-size:24px;
+  font-weight:600;
+  color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+.stamp__value--serif{
+  font-family:var(--font-display);
+  font-size:20px;
+}
+.stamp__sub{ font-size:12px; color:var(--ink-faint); }
+
+/* ---------- Grid ---------- */
+.grid{
+  display:grid;
+  grid-template-columns:360px 1fr;
+  gap:20px;
+  align-items:start;
+}
+.col{ display:flex; flex-direction:column; gap:20px; }
+
+/* ---------- Card ---------- */
+.card{
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:var(--radius-lg);
+  box-shadow:var(--shadow);
+  padding:22px;
+}
+.card__header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:14px;
+}
+.card__title{
+  font-size:17px;
+  font-weight:600;
+  margin-bottom:14px;
+}
+.card__header .card__title{ margin-bottom:0; }
+
+/* ===========================================================
+   Form
+   =========================================================== */
+.form{ display:flex; flex-direction:column; gap:12px; }
+.form__row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.field{ display:flex; flex-direction:column; gap:5px; font-size:12.5px; color:var(--ink-soft); font-weight:600; }
+.field > span{ letter-spacing:0.02em; }
+.field input[type=text],
+.field input[type=number],
+.field input[type=date],
+.field input[type=search],
+.field select,
+.field textarea{
+  font-family:var(--font-body);
+  font-size:14.5px;
+  color:var(--ink);
+  background:var(--bg);
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+  padding:9px 11px;
+  width:100%;
+}
+.field input:focus, .field select:focus, .field textarea:focus{
+  border-color:var(--green);
+  background:var(--surface);
+}
+.field__money{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  background:var(--bg);
+  border:1px solid var(--line-strong);
+  border-radius:var(--radius-sm);
+  padding:0 11px;
+}
+.field__money span{ color:var(--ink-soft); font-family:var(--font-mono); }
+.field__money input{
+  border:none !important;
+  background:transparent !important;
+  padding:9px 0 !important;
+  font-family:var(--font-mono);
+}
+.field__money input:focus{ outline:none; }
+
+.form__actions{ display:flex; align-items:center; gap:12px; margin-top:4px; }
+
+/* ---------- Buttons ---------- */
+.btn{
+  border-radius:8px;
+  border:1px solid transparent;
+  padding:9px 16px;
+  font-size:13.5px;
+  font-weight:600;
+  cursor:pointer;
+  letter-spacing:0.01em;
+}
+.btn--primary{
+  background:var(--ink);
+  color:var(--bg);
+}
+.btn--primary:hover{ background:#0e1a15; }
+.btn--ghost{
+  background:transparent;
+  border-color:var(--line-strong);
+  color:var(--ink);
+}
+.btn--ghost:hover{ border-color:var(--green); color:var(--green); }
+.btn--text{
+  background:transparent;
+  border-color:transparent;
+  color:var(--ink-soft);
+  padding:9px 6px;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.btn--danger-text{
+  background:none;border:none;color:var(--rust);cursor:pointer;font-size:12px;font-weight:600;
+  text-decoration:underline; text-underline-offset:2px;
+}
+
+/* ===========================================================
+   Category budgets
+   =========================================================== */
+.budget-list{ display:flex; flex-direction:column; gap:14px; }
+.budget-item__top{ display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px; }
+.budget-item__name{ font-weight:600; }
+.budget-item__amt{ font-family:var(--font-mono); color:var(--ink-soft); }
+.budget-item__bar{
+  height:7px;
+  border-radius:4px;
+  background:var(--bg-alt);
+  overflow:hidden;
+  border:1px solid var(--line);
+}
+.budget-item__fill{
+  height:100%;
+  background:var(--green);
+  border-radius:4px 0 0 4px;
+}
+.budget-item__fill.over{ background:var(--rust); }
+.budget-item__set{
+  display:flex; align-items:center; gap:6px; margin-top:6px;
+}
+.budget-item__set input{
+  width:90px;
+  font-family:var(--font-mono);
+  font-size:12px;
+  padding:5px 7px;
+  border:1px solid var(--line-strong);
+  border-radius:6px;
+  background:var(--bg);
+  color:var(--ink);
+}
+.budget-item__set label{ font-size:11.5px; color:var(--ink-faint); }
+.empty-hint{ color:var(--ink-faint); font-size:13px; text-align:center; padding:18px 0; }
+
+/* ===========================================================
+   Ledger table (signature element)
+   =========================================================== */
+.ledger__tools{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.ledger__tools input, .ledger__tools select{
+  font-size:13px;
+  border:1px solid var(--line-strong);
+  border-radius:8px;
+  padding:7px 10px;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--font-body);
+}
+#searchBox{ width:160px; }
+
+.ledger-wrap{ position:relative; padding-left:26px; margin-top:10px; }
+.ledger-spine{
+  position:absolute;
+  left:8px; top:4px; bottom:4px;
+  width:2px;
+  background:repeating-linear-gradient(
+    to bottom,
+    var(--brass) 0, var(--brass) 4px,
+    transparent 4px, transparent 10px
+  );
+}
+.ledger-spine::before, .ledger-spine::after{ content:""; }
+
+.ledger-table{
+  width:100%;
+  border-collapse:collapse;
+  font-size:13.5px;
+}
+.ledger-table thead th{
+  text-align:left;
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:0.06em;
+  color:var(--ink-soft);
+  font-weight:700;
+  padding:0 10px 8px;
+  border-bottom:1px solid var(--line-strong);
+}
+.ledger-table td{
+  padding:10px 10px;
+  border-bottom:1px solid var(--line);
+  vertical-align:middle;
+  position:relative;
+}
+.ledger-table tbody tr{ position:relative; }
+.ledger-table tbody tr::before{
+  content:"";
+  position:absolute;
+  left:-22px; top:50%;
+  width:6px; height:6px;
+  border-radius:50%;
+  background:var(--bg);
+  border:1.5px solid var(--line-strong);
+  transform:translateY(-50%);
+}
+.ledger-table tbody tr:hover{ background:var(--bg-alt); }
+.ta-right{ text-align:right; }
+.cell-date{ font-family:var(--font-mono); color:var(--ink-soft); white-space:nowrap; font-size:12.5px; }
+.cell-amount{ font-family:var(--font-mono); font-weight:600; text-align:right; color:var(--rust); white-space:nowrap; }
+.cell-folio{ font-family:var(--font-mono); font-size:11.5px; color:var(--ink-faint); text-align:right; white-space:nowrap; }
+.cell-desc strong{ display:block; font-weight:600; }
+.cell-desc .row-actions{ margin-top:2px; display:flex; gap:10px; }
+.row-actions button{ background:none;border:none;padding:0;font-size:11.5px;cursor:pointer;color:var(--ink-faint); text-decoration:underline; text-underline-offset:2px; }
+.row-actions button:hover{ color:var(--green); }
+.row-actions .del:hover{ color:var(--rust); }
+
+.tag{
+  display:inline-block;
+  font-size:11px;
+  font-weight:600;
+  padding:3px 9px;
+  border-radius:99px;
+  background:var(--green-soft);
+  color:var(--green);
+  white-space:nowrap;
+}
+
+.ledger-total{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  margin-top:14px;
+  padding-top:12px;
+  border-top:1px solid var(--line-strong);
+  font-size:13px;
+  color:var(--ink-soft);
+}
+.ledger-total strong{
+  font-family:var(--font-mono);
+  font-size:19px;
+  color:var(--ink);
+}
+
+/* ===========================================================
+   Footer
+   =========================================================== */
+.ftr{ text-align:center; margin-top:36px; color:var(--ink-faint); font-size:12px; }
+
+/* ===========================================================
+   Modal
+   =========================================================== */
+.modal{
+  border:none;
+  border-radius:var(--radius-lg);
+  padding:0;
+  max-width:460px;
+  width:92vw;
+  box-shadow:0 24px 60px -12px rgba(22,38,31,0.35);
+}
+.modal::backdrop{ background:rgba(22,38,31,0.45); backdrop-filter:blur(2px); }
+.modal__inner{ padding:24px; display:flex; flex-direction:column; gap:14px; max-height:80vh; overflow-y:auto; }
+.modal__desc{ font-size:13px; color:var(--ink-soft); line-height:1.55; }
+.modal__help{ font-size:11.5px; color:var(--ink-faint); }
+.modal__status{ font-size:13px; color:var(--green); font-weight:600; }
+.modal__row{ border-top:1px solid var(--line); padding-top:14px; display:flex; flex-direction:column; gap:8px; }
+.modal__row h3{ font-size:13px; font-weight:700; }
+.modal__row select{ padding:8px; border-radius:8px; border:1px solid var(--line-strong); background:var(--bg); }
+.modal__menu{ display:flex; justify-content:flex-end; margin:0; padding:6px 0 0; border-top:1px solid var(--line); padding-top:14px; }
+#firebaseConfigInput{ font-family:var(--font-mono); font-size:12px; resize:vertical; }
+
+.category-manage-list{ display:flex; flex-direction:column; gap:6px; }
+.category-manage-row{ display:flex; align-items:center; justify-content:space-between; font-size:13px; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:6px 10px; }
+.category-add{ display:flex; gap:8px; margin-top:2px; }
+.category-add input{ flex:1; padding:7px 10px; border-radius:8px; border:1px solid var(--line-strong); background:var(--bg); font-size:13px; }
+
+/* ===========================================================
+   Responsive
+   =========================================================== */
+@media (max-width:980px){
+  .stamps{ grid-template-columns:repeat(2,1fr); }
+  .grid{ grid-template-columns:1fr; }
+}
+@media (max-width:640px){
+  .app{ padding:14px 14px 48px; }
+  .form__row{ grid-template-columns:1fr; }
+  .stamps{ grid-template-columns:1fr 1fr; gap:10px; }
+  .stamp__value{ font-size:19px; }
+  .hdr{ flex-wrap:wrap; }
+  .hdr__status{ order:3; margin-left:0; }
+  .ledger__tools{ width:100%; }
+  #searchBox{ width:100%; }
+  .ledger-table thead{ display:none; }
+  .ledger-table, .ledger-table tbody, .ledger-table tr, .ledger-table td{ display:block; width:100%; }
+  .ledger-table tr{ padding:10px 0; border-bottom:1px solid var(--line-strong); }
+  .ledger-table td{ border:none; padding:2px 0; }
+  .cell-amount, .cell-folio{ text-align:left; }
+}
+
+</style>
+</head>
+<body>
+
+
+<div class="app">
+
+  <!-- ============ HEADER ============ -->
+  <header class="hdr">
+    <div class="hdr__mark" aria-hidden="true">
+      <svg viewBox="0 0 40 40" width="34" height="34">
+        <rect x="1" y="1" width="38" height="38" rx="8" fill="var(--ink)"/>
+        <path d="M10 12h20M10 20h20M10 28h13" stroke="var(--brass)" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="hdr__title">
+      <h1>Folio</h1>
+      <p>Cloud expense ledger</p>
+    </div>
+    <div class="hdr__status" id="syncStatus">
+      <span class="dot dot--local" id="syncDot"></span>
+      <span id="syncLabel">Working locally</span>
+    </div>
+    <button class="btn btn--ghost" id="openSettings" type="button">Cloud sync</button>
+  </header>
+
+  <!-- ============ SUMMARY STRIP ============ -->
+  <section class="stamps" aria-label="Summary">
+    <div class="stamp">
+      <span class="stamp__label">This month</span>
+      <span class="stamp__value" id="statMonth">₹0</span>
+      <span class="stamp__sub" id="statMonthName">—</span>
+    </div>
+    <div class="stamp">
+      <span class="stamp__label">Last 7 days</span>
+      <span class="stamp__value" id="statWeek">₹0</span>
+      <span class="stamp__sub">Daily avg ₹<span id="statDailyAvg">0</span></span>
+    </div>
+    <div class="stamp">
+      <span class="stamp__label">Top category</span>
+      <span class="stamp__value stamp__value--serif" id="statTopCat">—</span>
+      <span class="stamp__sub" id="statTopCatAmt">—</span>
+    </div>
+    <div class="stamp">
+      <span class="stamp__label">Entries logged</span>
+      <span class="stamp__value" id="statCount">0</span>
+      <span class="stamp__sub">All time</span>
+    </div>
+  </section>
+
+  <!-- ============ MAIN GRID ============ -->
+  <main class="grid">
+
+    <!-- LEFT COLUMN -->
+    <div class="col col--left">
+
+      <section class="card" aria-labelledby="addTitle">
+        <h2 id="addTitle" class="card__title">Log an expense</h2>
+        <form id="expenseForm" class="form" autocomplete="off">
+          <div class="form__row">
+            <label class="field">
+              <span>Amount</span>
+              <div class="field__money">
+                <span id="currencyPrefix">₹</span>
+                <input type="number" id="fAmount" step="0.01" min="0" placeholder="0.00" required>
+              </div>
+            </label>
+            <label class="field">
+              <span>Date</span>
+              <input type="date" id="fDate" required>
+            </label>
+          </div>
+          <div class="form__row">
+            <label class="field">
+              <span>Category</span>
+              <select id="fCategory" required></select>
+            </label>
+            <label class="field">
+              <span>Payment</span>
+              <select id="fPayment">
+                <option>Card</option>
+                <option>Cash</option>
+                <option>UPI</option>
+                <option>Bank transfer</option>
+                <option>Other</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>Description</span>
+            <input type="text" id="fDesc" placeholder="What was it for?" required>
+          </label>
+          <div class="form__actions">
+            <button type="submit" class="btn btn--primary" id="submitBtn">Add to ledger</button>
+            <button type="button" class="btn btn--text" id="cancelEdit" hidden>Cancel edit</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="budgetTitle">
+        <div class="card__header">
+          <h2 id="budgetTitle" class="card__title">Category budgets</h2>
+          <button class="btn btn--text" id="manageCategoriesBtn" type="button">Manage</button>
+        </div>
+        <div id="budgetList" class="budget-list"></div>
+      </section>
+
+      <section class="card" aria-labelledby="breakdownTitle">
+        <h2 id="breakdownTitle" class="card__title">Where it goes</h2>
+        <canvas id="categoryChart" height="220" role="img" aria-label="Spending by category donut chart"></canvas>
+        <p class="empty-hint" id="chartEmptyHint" hidden>Log an expense to see the breakdown.</p>
+      </section>
+
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="col col--right">
+
+      <section class="card card--ledger" aria-labelledby="ledgerTitle">
+        <div class="card__header">
+          <h2 id="ledgerTitle" class="card__title">The ledger</h2>
+          <div class="ledger__tools">
+            <input type="search" id="searchBox" placeholder="Search description…" aria-label="Search expenses">
+            <select id="filterMonth" aria-label="Filter by month"></select>
+            <select id="filterCategory" aria-label="Filter by category">
+              <option value="">All categories</option>
+            </select>
+            <button class="btn btn--ghost" id="exportBtn" type="button">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="ledger-wrap">
+          <div class="ledger-spine" aria-hidden="true"></div>
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Category</th>
+                <th>Payment</th>
+                <th class="ta-right">Amount</th>
+                <th class="ta-right">Folio</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+          <p class="empty-hint" id="ledgerEmptyHint">No entries yet. Your first line is above.</p>
+        </div>
+
+        <div class="ledger-total">
+          <span>Filtered total</span>
+          <strong id="filteredTotal">₹0.00</strong>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="trendTitle">
+        <h2 id="trendTitle" class="card__title">Six-month trend</h2>
+        <canvas id="trendChart" height="180" role="img" aria-label="Spending trend over six months bar chart"></canvas>
+      </section>
+
+    </div>
+  </main>
+
+  <footer class="ftr">
+    <p>Folio stores your ledger in this browser by default. Connect cloud sync to keep it across devices.</p>
+  </footer>
+</div>
+
+<!-- ============ SETTINGS / CLOUD SYNC MODAL ============ -->
+<dialog id="settingsModal" class="modal">
+  <form method="dialog" class="modal__inner">
+    <h2>Cloud sync</h2>
+    <p class="modal__desc">Folio can sync your ledger through your own free <strong>Firebase</strong> project so it follows you across devices. Your data stays in your project — nothing passes through a third-party server.</p>
+
+    <div id="cloudConnectedView" hidden>
+      <p class="modal__status">✓ Connected. Syncing automatically.</p>
+      <button type="button" class="btn btn--ghost" id="disconnectCloud">Disconnect &amp; use this device only</button>
+    </div>
+
+    <div id="cloudFormView">
+      <label class="field">
+        <span>Firebase config (JSON)</span>
+        <textarea id="firebaseConfigInput" rows="6" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+      </label>
+      <p class="modal__help">Firebase console → Project settings → Your apps → SDK setup and configuration → Config. Free tier is plenty for personal use. See README.md for the 2-minute walkthrough.</p>
+      <button type="button" class="btn btn--primary" id="connectCloud">Connect</button>
+    </div>
+
+    <div class="modal__row">
+      <h3>Currency</h3>
+      <select id="currencySelect">
+        <option value="₹">₹ INR</option>
+        <option value="$">$ USD</option>
+        <option value="€">€ EUR</option>
+        <option value="£">£ GBP</option>
+        <option value="¥">¥ JPY</option>
+      </select>
+    </div>
+
+    <div class="modal__row">
+      <h3>Categories</h3>
+      <div id="categoryManageList" class="category-manage-list"></div>
+      <div class="category-add">
+        <input type="text" id="newCategoryInput" placeholder="New category name">
+        <button type="button" class="btn btn--ghost" id="addCategoryBtn">Add</button>
+      </div>
+    </div>
+
+    <menu class="modal__menu">
+      <button type="submit" class="btn btn--primary">Done</button>
+    </menu>
+  </form>
+</dialog>
+
+
+<script type="module">
+// app.js — Folio, a cloud-syncable expense ledger.
+// Storage: localStorage by default; mirrors to Firestore when cloud sync
+// is connected (see cloud.js). All rendering is plain DOM, no framework.
+
+
+
+/* ---------------------------------------------------------------
+   State
+   --------------------------------------------------------------- */
+const LS = {
+  expenses: "folio_expenses",
+  categories: "folio_categories",
+  budgets: "folio_budgets",
+  currency: "folio_currency",
+};
+
+const DEFAULT_CATEGORIES = [
+  "Food", "Transport", "Housing", "Utilities",
+  "Shopping", "Health", "Entertainment", "Other",
+];
+
+let state = {
+  expenses: loadJSON(LS.expenses, []),
+  categories: loadJSON(LS.categories, DEFAULT_CATEGORIES),
+  budgets: loadJSON(LS.budgets, {}),
+  currency: localStorage.getItem(LS.currency) || "₹",
+  editingId: null,
+  cloudOn: false,
+};
+
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function persist(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+function uid() {
+  return "e_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+}
+
+/* ---------------------------------------------------------------
+   DOM refs
+   --------------------------------------------------------------- */
+const $ = (sel) => document.querySelector(sel);
+
+const form = $("#expenseForm");
+const fAmount = $("#fAmount");
+const fDate = $("#fDate");
+const fCategory = $("#fCategory");
+const fPayment = $("#fPayment");
+const fDesc = $("#fDesc");
+const submitBtn = $("#submitBtn");
+const cancelEditBtn = $("#cancelEdit");
+
+const ledgerBody = $("#ledgerBody");
+const ledgerEmptyHint = $("#ledgerEmptyHint");
+const searchBox = $("#searchBox");
+const filterMonth = $("#filterMonth");
+const filterCategory = $("#filterCategory");
+const filteredTotalEl = $("#filteredTotal");
+
+const statMonth = $("#statMonth");
+const statMonthName = $("#statMonthName");
+const statWeek = $("#statWeek");
+const statDailyAvg = $("#statDailyAvg");
+const statTopCat = $("#statTopCat");
+const statTopCatAmt = $("#statTopCatAmt");
+const statCount = $("#statCount");
+
+const budgetList = $("#budgetList");
+const currencyPrefix = $("#currencyPrefix");
+
+const settingsModal = $("#settingsModal");
+const openSettingsBtn = $("#openSettings");
+const connectCloudBtn = $("#connectCloud");
+const disconnectCloudBtn = $("#disconnectCloud");
+const firebaseConfigInput = $("#firebaseConfigInput");
+const cloudConnectedView = $("#cloudConnectedView");
+const cloudFormView = $("#cloudFormView");
+const currencySelect = $("#currencySelect");
+const categoryManageList = $("#categoryManageList");
+const newCategoryInput = $("#newCategoryInput");
+const addCategoryBtn = $("#addCategoryBtn");
+
+const syncDot = $("#syncDot");
+const syncLabel = $("#syncLabel");
+
+/* ---------------------------------------------------------------
+   Formatting helpers
+   --------------------------------------------------------------- */
+function money(n) {
+  const v = Number(n) || 0;
+  return state.currency + v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function moneyShort(n) {
+  const v = Number(n) || 0;
+  return state.currency + Math.round(v).toLocaleString();
+}
+function fmtDate(iso) {
+  const d = new Date(iso + "T00:00:00");
+  return d.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
+}
+function monthKey(iso) {
+  return iso.slice(0, 7); // YYYY-MM
+}
+
+/* ---------------------------------------------------------------
+   Rendering: form category options
+   --------------------------------------------------------------- */
+function renderCategoryOptions() {
+  fCategory.innerHTML = state.categories
+    .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
+    .join("");
+  filterCategory.innerHTML =
+    `<option value="">All categories</option>` +
+    state.categories.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+}
+
+function renderCategoryManageList() {
+  categoryManageList.innerHTML = state.categories
+    .map(
+      (c) => `
+    <div class="category-manage-row" data-cat="${escapeHtml(c)}">
+      <span>${escapeHtml(c)}</span>
+      <button type="button" class="btn--danger-text" data-remove-cat="${escapeHtml(c)}">Remove</button>
+    </div>`
+    )
+    .join("");
+}
+
+/* ---------------------------------------------------------------
+   Rendering: month filter options (derived from data)
+   --------------------------------------------------------------- */
+function renderMonthOptions() {
+  const months = Array.from(new Set(state.expenses.map((e) => monthKey(e.date)))).sort().reverse();
+  const current = filterMonth.value;
+  filterMonth.innerHTML =
+    `<option value="">All months</option>` +
+    months
+      .map((m) => {
+        const label = new Date(m + "-02").toLocaleDateString(undefined, { month: "long", year: "numeric" });
+        return `<option value="${m}">${label}</option>`;
+      })
+      .join("");
+  if (months.includes(current)) filterMonth.value = current;
+}
+
+/* ---------------------------------------------------------------
+   Escaping
+   --------------------------------------------------------------- */
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+/* ---------------------------------------------------------------
+   Ledger table + filtering
+   --------------------------------------------------------------- */
+function getFilteredExpenses() {
+  const q = searchBox.value.trim().toLowerCase();
+  const m = filterMonth.value;
+  const c = filterCategory.value;
+  return state.expenses
+    .filter((e) => (q ? e.desc.toLowerCase().includes(q) : true))
+    .filter((e) => (m ? monthKey(e.date) === m : true))
+    .filter((e) => (c ? e.category === c : true))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt));
+}
+
+function folioNumber(expense) {
+  const ordered = [...state.expenses].sort((a, b) => a.createdAt - b.createdAt);
+  const idx = ordered.findIndex((e) => e.id === expense.id);
+  return String(idx + 1).padStart(5, "0");
+}
+
+function renderLedger() {
+  const rows = getFilteredExpenses();
+  ledgerEmptyHint.hidden = rows.length > 0;
+  ledgerBody.innerHTML = rows
+    .map((e) => `
+      <tr data-id="${e.id}">
+        <td class="cell-date">${fmtDate(e.date)}</td>
+        <td class="cell-desc">
+          <strong>${escapeHtml(e.desc)}</strong>
+          <div class="row-actions">
+            <button type="button" class="edit" data-edit="${e.id}">Edit</button>
+            <button type="button" class="del" data-del="${e.id}">Delete</button>
+          </div>
+        </td>
+        <td><span class="tag">${escapeHtml(e.category)}</span></td>
+        <td>${escapeHtml(e.payment || "—")}</td>
+        <td class="cell-amount">${money(e.amount)}</td>
+        <td class="cell-folio">No. ${folioNumber(e)}</td>
+      </tr>
+    `)
+    .join("");
+
+  const total = rows.reduce((s, e) => s + Number(e.amount), 0);
+  filteredTotalEl.textContent = money(total);
+}
+
+/* ---------------------------------------------------------------
+   Summary stats
+   --------------------------------------------------------------- */
+function renderStats() {
+  const now = new Date();
+  const thisMonthKey = now.toISOString().slice(0, 7);
+  const monthTotal = state.expenses
+    .filter((e) => monthKey(e.date) === thisMonthKey)
+    .reduce((s, e) => s + Number(e.amount), 0);
+
+  statMonth.textContent = moneyShort(monthTotal);
+  statMonthName.textContent = now.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+  const weekAgo = new Date(now);
+  weekAgo.setDate(weekAgo.getDate() - 7);
+  const weekTotal = state.expenses
+    .filter((e) => new Date(e.date + "T00:00:00") >= weekAgo)
+    .reduce((s, e) => s + Number(e.amount), 0);
+  statWeek.textContent = moneyShort(weekTotal);
+  statDailyAvg.textContent = Math.round(weekTotal / 7).toLocaleString();
+
+  const byCat = {};
+  state.expenses.forEach((e) => { byCat[e.category] = (byCat[e.category] || 0) + Number(e.amount); });
+  const top = Object.entries(byCat).sort((a, b) => b[1] - a[1])[0];
+  statTopCat.textContent = top ? top[0] : "—";
+  statTopCatAmt.textContent = top ? moneyShort(top[1]) + " total" : "No entries yet";
+
+  statCount.textContent = state.expenses.length;
+}
+
+/* ---------------------------------------------------------------
+   Budgets
+   --------------------------------------------------------------- */
+function renderBudgets() {
+  const now = new Date();
+  const thisMonthKey = now.toISOString().slice(0, 7);
+  const spentByCat = {};
+  state.expenses
+    .filter((e) => monthKey(e.date) === thisMonthKey)
+    .forEach((e) => { spentByCat[e.category] = (spentByCat[e.category] || 0) + Number(e.amount); });
+
+  budgetList.innerHTML = state.categories
+    .map((cat) => {
+      const spent = spentByCat[cat] || 0;
+      const budget = Number(state.budgets[cat]) || 0;
+      const pct = budget > 0 ? Math.min(100, (spent / budget) * 100) : spent > 0 ? 100 : 0;
+      const over = budget > 0 && spent > budget;
+      return `
+        <div class="budget-item" data-cat="${escapeHtml(cat)}">
+          <div class="budget-item__top">
+            <span class="budget-item__name">${escapeHtml(cat)}</span>
+            <span class="budget-item__amt">${moneyShort(spent)}${budget ? " / " + moneyShort(budget) : ""}</span>
+          </div>
+          <div class="budget-item__bar"><div class="budget-item__fill${over ? " over" : ""}" style="width:${pct}%"></div></div>
+          <div class="budget-item__set">
+            <label for="budget-${cssId(cat)}">Monthly limit</label>
+            <input type="number" min="0" step="1" id="budget-${cssId(cat)}" value="${budget || ""}" placeholder="none" data-budget-input="${escapeHtml(cat)}">
+          </div>
+        </div>`;
+    })
+    .join("");
+}
+function cssId(s) { return String(s).replace(/[^a-z0-9]/gi, "_"); }
+
+/* ---------------------------------------------------------------
+   Charts
+   --------------------------------------------------------------- */
+let categoryChartInst = null;
+let trendChartInst = null;
+
+const PALETTE = ["#2F6F5E", "#B08D57", "#A13D2B", "#5C7A8A", "#8C6D9E", "#C8974B", "#4B5A50", "#6E8E4E"];
+
+function renderCategoryChart() {
+  const byCat = {};
+  state.expenses.forEach((e) => { byCat[e.category] = (byCat[e.category] || 0) + Number(e.amount); });
+  const labels = Object.keys(byCat);
+  const data = Object.values(byCat);
+
+  $("#chartEmptyHint").hidden = labels.length > 0;
+  $("#categoryChart").style.display = labels.length > 0 ? "block" : "none";
+  if (!labels.length) return;
+
+  if (categoryChartInst) categoryChartInst.destroy();
+  categoryChartInst = new Chart($("#categoryChart"), {
+    type: "doughnut",
+    data: {
+      labels,
+      datasets: [{ data, backgroundColor: labels.map((_, i) => PALETTE[i % PALETTE.length]), borderWidth: 2, borderColor: "#FFFFFF" }],
+    },
+    options: {
+      plugins: {
+        legend: { position: "bottom", labels: { boxWidth: 10, font: { family: "Inter", size: 11 }, color: "#4B5A50" } },
+        tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${money(ctx.raw)}` } },
+      },
+      cutout: "62%",
+    },
+  });
+}
+
+function renderTrendChart() {
+  const now = new Date();
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push(d.toISOString().slice(0, 7));
+  }
+  const totals = months.map((m) =>
+    state.expenses.filter((e) => monthKey(e.date) === m).reduce((s, e) => s + Number(e.amount), 0)
+  );
+  const labels = months.map((m) => new Date(m + "-02").toLocaleDateString(undefined, { month: "short" }));
+
+  if (trendChartInst) trendChartInst.destroy();
+  trendChartInst = new Chart($("#trendChart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{ data: totals, backgroundColor: "#2F6F5E", borderRadius: 4, maxBarThickness: 36 }],
+    },
+    options: {
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${money(ctx.raw)}` } } },
+      scales: {
+        y: { beginAtZero: true, grid: { color: "#E5E9DF" }, ticks: { color: "#8A968C", font: { size: 10 } } },
+        x: { grid: { display: false }, ticks: { color: "#4B5A50", font: { family: "Inter", size: 11 } } },
+      },
+    },
+  });
+}
+
+/* ---------------------------------------------------------------
+   Full re-render
+   --------------------------------------------------------------- */
+function renderAll() {
+  renderMonthOptions();
+  renderLedger();
+  renderStats();
+  renderBudgets();
+  renderCategoryChart();
+  renderTrendChart();
+}
+
+/* ---------------------------------------------------------------
+   CRUD
+   --------------------------------------------------------------- */
+function addOrUpdateExpense(payload) {
+  if (state.editingId) {
+    const idx = state.expenses.findIndex((e) => e.id === state.editingId);
+    if (idx > -1) {
+      state.expenses[idx] = { ...state.expenses[idx], ...payload };
+      syncOut(state.expenses[idx]);
+    }
+    state.editingId = null;
+    submitBtn.textContent = "Add to ledger";
+    cancelEditBtn.hidden = true;
+  } else {
+    const expense = { id: uid(), createdAt: Date.now(), ...payload };
+    state.expenses.push(expense);
+    syncOut(expense);
+  }
+  persist(LS.expenses, state.expenses);
+  renderAll();
+}
+
+function deleteExpense(id) {
+  state.expenses = state.expenses.filter((e) => e.id !== id);
+  persist(LS.expenses, state.expenses);
+  
+  renderAll();
+}
+
+function syncOut(expense) {
+  
+}
+
+/* ---------------------------------------------------------------
+   Form handling
+   --------------------------------------------------------------- */
+form.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const payload = {
+    amount: parseFloat(fAmount.value),
+    date: fDate.value,
+    category: fCategory.value,
+    payment: fPayment.value,
+    desc: fDesc.value.trim(),
+  };
+  if (!payload.desc || !(payload.amount > 0)) return;
+  addOrUpdateExpense(payload);
+  form.reset();
+  fDate.value = todayIso();
+  fAmount.focus();
+});
+
+cancelEditBtn.addEventListener("click", () => {
+  state.editingId = null;
+  form.reset();
+  fDate.value = todayIso();
+  submitBtn.textContent = "Add to ledger";
+  cancelEditBtn.hidden = true;
+});
+
+ledgerBody.addEventListener("click", (ev) => {
+  const delId = ev.target.getAttribute("data-del");
+  const editId = ev.target.getAttribute("data-edit");
+  if (delId) {
+    if (confirm("Delete this entry from the ledger?")) deleteExpense(delId);
+  } else if (editId) {
+    const e = state.expenses.find((x) => x.id === editId);
+    if (!e) return;
+    fAmount.value = e.amount;
+    fDate.value = e.date;
+    fCategory.value = e.category;
+    fPayment.value = e.payment || "Card";
+    fDesc.value = e.desc;
+    state.editingId = editId;
+    submitBtn.textContent = "Save changes";
+    cancelEditBtn.hidden = false;
+    fAmount.focus();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+});
+
+[searchBox, filterMonth, filterCategory].forEach((el) =>
+  el.addEventListener("input", renderLedger)
+);
+
+budgetList.addEventListener("change", (ev) => {
+  const cat = ev.target.getAttribute("data-budget-input");
+  if (!cat) return;
+  const val = parseFloat(ev.target.value);
+  if (val > 0) state.budgets[cat] = val;
+  else delete state.budgets[cat];
+  persist(LS.budgets, state.budgets);
+  renderBudgets();
+});
+
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/* ---------------------------------------------------------------
+   CSV export
+   --------------------------------------------------------------- */
+$("#exportBtn").addEventListener("click", () => {
+  const rows = getFilteredExpenses();
+  const header = ["Date", "Description", "Category", "Payment", "Amount"];
+  const lines = [header.join(",")].concat(
+    rows.map((e) =>
+      [e.date, csvEscape(e.desc), csvEscape(e.category), csvEscape(e.payment || ""), e.amount].join(",")
+    )
+  );
+  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `folio-ledger-${todayIso()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+function csvEscape(s) {
+  const str = String(s ?? "");
+  return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+}
+
+/* ---------------------------------------------------------------
+   Settings modal: cloud sync, currency, categories
+   --------------------------------------------------------------- */
+openSettingsBtn.addEventListener("click", () => {
+  currencySelect.value = state.currency;
+  renderCategoryManageList();
+  settingsModal.showModal();
+});
+
+connectCloudBtn.addEventListener("click", async () => {
+  let cfg;
+  try {
+    cfg = JSON.parse(firebaseConfigInput.value);
+  } catch {
+    alert("That doesn't look like valid JSON. Paste the Firebase config object as-is.");
+    return;
+  }
+  connectCloudBtn.textContent = "Connecting…";
+  connectCloudBtn.disabled = true;
+  try {
+    alert("Cloud sync needs to run on a real deployed page (e.g. GitHub Pages) — it isn't available inside this in-chat preview. Download the files below to try it live.");
+  } catch (e) {
+    console.error(e);
+    alert("Couldn't connect. Check the config values and that Firestore + Anonymous auth are enabled in your Firebase project.");
+  } finally {
+    connectCloudBtn.textContent = "Connect";
+    connectCloudBtn.disabled = false;
+  }
+});
+
+disconnectCloudBtn.addEventListener("click", () => {
+  state.cloudOn = false;
+  cloudConnectedView.hidden = true;
+  cloudFormView.hidden = false;
+  setSyncBadge(false);
+});
+
+function onCloudConnected() {
+  state.cloudOn = true;
+  cloudConnectedView.hidden = false;
+  cloudFormView.hidden = true;
+  setSyncBadge(true);
+
+  // Push anything currently local, then subscribe for live merges.
+  
+}
+
+function setSyncBadge(on) {
+  syncDot.className = "dot " + (on ? "dot--cloud" : "dot--local");
+  syncLabel.textContent = on ? "Synced to cloud" : "Working locally";
+}
+
+currencySelect.addEventListener("change", () => {
+  state.currency = currencySelect.value;
+  localStorage.setItem(LS.currency, state.currency);
+  currencyPrefix.textContent = state.currency;
+  renderAll();
+});
+
+addCategoryBtn.addEventListener("click", () => {
+  const name = newCategoryInput.value.trim();
+  if (!name || state.categories.includes(name)) return;
+  state.categories.push(name);
+  persist(LS.categories, state.categories);
+  newCategoryInput.value = "";
+  renderCategoryOptions();
+  renderCategoryManageList();
+  renderBudgets();
+});
+
+categoryManageList.addEventListener("click", (ev) => {
+  const cat = ev.target.getAttribute("data-remove-cat");
+  if (!cat) return;
+  if (state.expenses.some((e) => e.category === cat)) {
+    if (!confirm(`"${cat}" is used by existing entries. Remove it from the category list anyway?`)) return;
+  }
+  state.categories = state.categories.filter((c) => c !== cat);
+  delete state.budgets[cat];
+  persist(LS.categories, state.categories);
+  persist(LS.budgets, state.budgets);
+  renderCategoryOptions();
+  renderCategoryManageList();
+  renderBudgets();
+});
+
+/* ---------------------------------------------------------------
+   Boot
+   --------------------------------------------------------------- */
+async function boot() {
+  fDate.value = todayIso();
+  currencyPrefix.textContent = state.currency;
+  renderCategoryOptions();
+  renderAll();
+
+  // cloud sync disabled in this in-chat preview
+}
+boot();
+
+</script>
+</body>
+</html>
